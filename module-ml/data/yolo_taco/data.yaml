@@ -1,0 +1,35 @@
+path: "C:\\Users\\Bucyk\\Desktop\\magisterka sem2\\Ni\u017Cy\u0144ski\\TrashCategorizationSystem\\\
+  module-ml\\data\\yolo_taco"
+train: images/train
+val: images/val
+test: images/test
+nc: 28
+names:
+  0: Aluminium foil
+  1: Battery
+  2: Blister pack
+  3: Bottle
+  4: Bottle cap
+  5: Broken glass
+  6: Can
+  7: Carton
+  8: Cigarette
+  9: Cup
+  10: Food waste
+  11: Glass jar
+  12: Lid
+  13: Other plastic
+  14: Paper
+  15: Paper bag
+  16: Plastic bag & wrapper
+  17: Plastic container
+  18: Plastic glooves
+  19: Plastic utensils
+  20: Pop tab
+  21: Rope & strings
+  22: Scrap metal
+  23: Shoe
+  24: Squeezable tube
+  25: Straw
+  26: Styrofoam piece
+  27: Unlabeled litter
