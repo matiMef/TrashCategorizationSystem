@@ -1,0 +1,16 @@
+path: "C:\\Users\\Bucyk\\Desktop\\magisterka sem2\\Ni\u017Cy\u0144ski\\TrashCategorizationSystem\\module-ml\\data"
+train:
+  - yolo_taco/images/train
+  - yolo_waste/images/train
+val:
+  - yolo_taco/images/val
+  - yolo_waste/images/val
+test: yolo_taco/images/test
+nc: 6
+names:
+  0: Bio
+  1: Glass
+  2: Metal
+  3: Other
+  4: Paper_Cardboard
+  5: Plastic

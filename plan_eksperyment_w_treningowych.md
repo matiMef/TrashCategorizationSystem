@@ -21,72 +21,47 @@ Celem eksperymentów jest zbadanie wpływu kolejności podawania danych, ich prz
 | **W3** | `TACO` $\rightarrow$ `Waste` | `25 + 15` | `TACO val` $\rightarrow$ `Waste val` | Kontrola negatywna: wpływ kończenia treningu na etykietach pełnokadrowych na regresję ramek (*catastrophic forgetting*). |
 | **W4** | Przeplatany: `(2× TACO + 1× Waste) × 10` | `30` (`10` cykli) | Naprzemiennie `TACO val` / `Waste val` | Równomierne odświeżanie cech materiałowych bez utraty precyzji lokalizacji. |
 | **W5** | Łączony (`TACO + Waste` w każdej epoce) | `40` | Mieszany (`TACO val + Waste val`) | Wpływ mieszanego zbioru walidacyjnego na wybór wag `best.pt`. |
+| **W6** | `Waste` $\rightarrow$ `TACO` (rozszerzony) | `20 + 40` | `Waste val` $\rightarrow$ `TACO val` | Wpływ wydłużonego pre-treningu cech materiałowych (`20` epok) oraz pełnego budżetu dostrajania lokalizacji (`40` epok) względem W2. |
 
 ---
 
 ## 3. Procedura uruchomienia
 
-*(Uwaga: Ultralytics numeruje katalogi wynikowe `runs/little/train`, `train2`, `train3` itd. Przed każdym krokiem `eval` należy podstawić właściwą ścieżkę do wag zapisanych w poprzednim kroku.)*
+*(Uwaga: komendy uruchamiamy z poziomu katalogu `module-ml`. Ultralytics zapisuje wyniki w `runs/detect/runs/little/train-...` — przed każdym krokiem `eval` oraz kolejnym etapem dotrenowywania należy podstawić dokładny numer katalogu z zakończonego przebiegu.)*
 
 ### Wariant W1 — Tylko `TACO`
 ```bash
 py main.py --step train --model little --dataset taco --epochs 40
-py main.py --step eval --model little --dataset taco --weights runs/little/train/weights/best.pt
+py main.py --step eval --model little --dataset taco --weights runs/detect/runs/little/train-3/weights/best.pt
 ```
 
 ### Wariant W2 — `Waste` $\rightarrow$ `TACO`
 ```bash
 py main.py --step train --model little --dataset waste --epochs 15
-py main.py --step train --model little --dataset taco --weights runs/little/train2/weights/best.pt --epochs 25
-py main.py --step eval --model little --dataset taco --weights runs/little/train3/weights/best.pt
+py main.py --step train --model little --dataset taco --weights runs/detect/runs/little/train-4/weights/best.pt --epochs 25
+py main.py --step eval --model little --dataset taco --weights runs/detect/runs/little/train-5/weights/best.pt
 ```
 
 ### Wariant W3 — `TACO` $\rightarrow$ `Waste`
 ```bash
 py main.py --step train --model little --dataset taco --epochs 25
-py main.py --step train --model little --dataset waste --weights runs/little/train4/weights/best.pt --epochs 15
-py main.py --step eval --model little --dataset taco --weights runs/little/train5/weights/best.pt
+py main.py --step train --model little --dataset waste --weights runs/detect/runs/little/train-6/weights/best.pt --epochs 15
+py main.py --step eval --model little --dataset taco --weights runs/detect/runs/little/train-7/weights/best.pt
 ```
 
 ### Wariant W4 — Trening przeplatany `(2× TACO + 1× Waste) × 10`
-W krótkich cyklach wyłączamy rozgrzewkę (`warmup_epochs=0`) od 2. iteracji oraz przekazujemy `last.pt`, aby zachować ciągłość optymalizacji między blokami.
+Trening realizowany jest przez dedykowany moduł `train/interleaved.py`, który wyłącza rozgrzewkę (`warmup_epochs=0`) od 2. cyklu, utrzymuje kosinusowy spadek `lr0`, opóźnia wyłączenie augmentacji *Mosaic* do ostatnich cykli oraz zapisuje najlepszy checkpoint wyłącznie na podstawie walidacji na `TACO val` (`best_interleaved.pt`).
 
-```python
-from pathlib import Path
-from models.littleYOLO import LittleYOLO
-
-weights = "yolo11n.pt"
-taco_yaml = Path("data/yolo_taco/data.yaml")
-waste_yaml = Path("data/yolo_waste/data.yaml")
-
-for cycle in range(1, 11):  # 10 cykli = 30 epok (dla szybszego wariantu: range(1, 6))
-    warmup = 3 if cycle == 1 else 0
-    lr = 0.01 if cycle == 1 else 0.002
-
-    res_taco = LittleYOLO(weights=weights, imgsz=640).train(
-        data_yaml=taco_yaml,
-        epochs=2,
-        project="runs/interleaved",
-        name=f"c{cycle:02d}_taco",
-        warmup_epochs=warmup,
-        lr0=lr,
-    )
-    weights = str(Path(res_taco.save_dir) / "weights" / "last.pt")
-
-    res_waste = LittleYOLO(weights=weights, imgsz=640).train(
-        data_yaml=waste_yaml,
-        epochs=1,
-        project="runs/interleaved",
-        name=f"c{cycle:02d}_waste",
-        warmup_epochs=0,
-        lr0=0.002,
-    )
-    weights = str(Path(res_waste.save_dir) / "weights" / "last.pt")
+Uruchomienie (bezpośrednio jako moduł lub przez `main.py` po dodaniu kroku `--step interleaved`):
+```bash
+py -m train.interleaved
+# lub po podpięciu w main.py:
+py main.py --step interleaved --cycles 9 --batch 16
 ```
 
-Ewaluacja końcowych wag na wspólnym zbiorze testowym:
+Ewaluacja końcowych wag na wspólnym zbiorze testowym (zarówno najlepszego modelu po fazie `TACO`, jak i wag po ostatnim bloku `Waste`):
 ```bash
-py main.py --step eval --model little --dataset taco --weights runs/interleaved/c10_waste/weights/last.pt
+py main.py --step eval --model little --dataset taco --weights runs/interleaved/best_interleaved.pt
 ```
 
 ### Wariant W5 — Trening łączony + mieszana walidacja
@@ -112,8 +87,18 @@ names:
 Uruchomienie:
 ```bash
 py main.py --step train --model little --dataset mixed --epochs 40
-py main.py --step eval --model little --dataset taco --weights runs/little/train6/weights/best.pt
+py main.py --step eval --model little --dataset taco --weights runs/detect/runs/little/train-8/weights/best.pt
 ```
+
+### Wariant W6 — `Waste` $\rightarrow$ `TACO` (rozszerzony: `20 + 40` epok)
+Rozszerzenie najskuteczniejszej strategii W2 poprzez wydłużenie wstępnego uczenia cech materiałowych na `Waste` do `20` epok oraz zapewnienie pełnego budżetu `40` epok na dostrojenie lokalizacji prostokątów na `TACO` (analogicznie do W1).
+
+```bash
+py main.py --step train --model little --dataset waste --epochs 20
+py main.py --step train --model little --dataset taco --weights runs/detect/runs/little/train-9/weights/best.pt --epochs 40
+py main.py --step eval --model little --dataset taco --weights runs/detect/runs/little/train-10/weights/best.pt
+```
+*(Przed uruchomieniem kroku 2 i 3 podstaw dokładne numery katalogów `train-...` wypisane w konsoli po zakończeniu każdego etapu.)*
 
 ---
 
@@ -124,4 +109,4 @@ Po każdym przebiegu rejestrujemy wyniki z `TACO test`:
 2. **Analiza błędów:** macierze pomyłek (`confusion_matrix_normalized.png`) — w szczególności mylenie frakcji `Plastic`, `Glass` i `Metal` oraz tendencja do zawyżania rozmiaru ramek w wariantach W3 i W5.
 3. **Wydajność:** średni czas inferencji (`inference_ms`) oraz rozmiar pliku wag (`.pt`).
 
-Najlepszy wariant z zestawienia W1–W5 zostanie przyjęty jako konfiguracja docelowa do eksportu (`ONNX` $\rightarrow$ `RKNN`) i testów na płytce Radxa ROCK 5C oraz porównania z modelem serwerowym (`BigYOLO`).
+Najlepszy wariant z zestawienia W1–W6 zostanie przyjęty jako konfiguracja docelowa do eksportu (`ONNX` $\rightarrow$ `RKNN`) i testów na płytce Radxa ROCK 5C oraz porównania z modelem serwerowym (`BigYOLO`).
