@@ -1,0 +1,8 @@
+path: "C:\\Users\\Bucyk\\Desktop\\magisterka sem2\\Ni\u017Cy\u0144ski\\TrashCategorizationSystem\\\
+  module-ml\\data\\yolo_taco_1cls"
+train: images/train
+val: images/val
+test: images/test
+nc: 1
+names:
+  0: Trash

@@ -10,22 +10,24 @@ class LittleYOLO:
         self.imgsz = imgsz
         self.model = YOLO(weights)
 
-    def train(self, data_yaml: str | Path, epochs: int = 50, batch: int = 16, project: str = "runs/little", name: str = "train", **kwargs):
+    def train(self, data_yaml: str | Path, epochs: int = 50, batch: int = 16, workers: int = 4, project: str = "runs/little", name: str = "train", **kwargs):
         return self.model.train(
             data=str(data_yaml),
             epochs=epochs,
             imgsz=self.imgsz,
             batch=batch,
             project=project,
+            workers=workers,
             name=name,
             **kwargs,
         )
 
-    def validate(self, data_yaml: str | Path, split: str = "test", **kwargs):
+    def validate(self, data_yaml: str | Path, split: str = "test", workers: int = 4, **kwargs):
         return self.model.val(
             data=str(data_yaml),
             split=split,
             imgsz=self.imgsz,
+            workers=workers,
             **kwargs,
         )
 
